@@ -44,6 +44,8 @@ PAGE = """<!doctype html>
 <script>{js}</script>
 </body></html>"""
 
+from review import build_review  # noqa: E402
+
 summary = []
 for j in range(1, 31):
     p = os.path.join(ROOT, "data", f"juz-{j:02d}.json")
@@ -62,6 +64,9 @@ for j in range(1, 31):
         "home": "index.html",
         "questions": qs,
     }
+    rv = build_review(j, quiz["title"])
+    if rv:
+        quiz["review"] = rv
     data = json.dumps(quiz, ensure_ascii=False).replace("</", "<\\/")
     out = PAGE.format(title=html.escape(quiz["title"]), short=f"الجزء {j}", css=CSS, js=JS, data=data, fbcfg=FBCFG, sync=SYNC, zoom=ZOOM)
     open(os.path.join(OUT, f"juz-{j:02d}.html"), "w", encoding="utf-8").write(out)
