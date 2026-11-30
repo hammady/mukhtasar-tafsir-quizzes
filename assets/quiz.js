@@ -126,7 +126,7 @@
       (cur ? (isPaused(cur) ? "<div class='notice paused-note'>⏸️ لديك محاولة متوقفة مؤقتًا منذ " + fmtDate(cur.pausedAt) + "، والوقت المتبقي <b>" + clock(cur.paused) + "</b>. لا تُحتسب حتى تستأنفها وترسلها.</div><br>" : "") +
         "<button class='btn btn-primary' id='go'>" + (isPaused(cur) ? "استئناف المحاولة (المتبقي " + clock(cur.paused) + ")" : "متابعة المحاولة الأخيرة") + "</button> " +
         "<button class='btn btn-secondary' id='discard' style='color:#c62828'>تجاهل المحاولة</button>" :(all.length >= MAXA ? "<div class='notice' style='display:inline-block'>وصلت إلى الحد الأقصى (" + MAXA + " محاولات محفوظة لهذا الجزء). احذف إحداها من الجدول أعلاه لتتمكن من بدء محاولة جديدة.</div>" : "<button class='btn btn-primary' id='go'>" + (all.length ? "إعادة محاولة الاختبار" : "ابدأ المحاولة") + "</button>")) +
-      (Q.review ? " <a class='btn btn-secondary' href='" + Q.review + "'>📖 مراجعة محتوى الجزء قبل المحاولة</a>" : "") +
+      (Q.review ? " <a class='btn btn-secondary' href='" + Q.review + "'>" + (window.MSync && MSync.reviewed && MSync.reviewed(Q.id) ? "✔️ راجعتَ محتوى الجزء — إعادة المراجعة" : "📖 مراجعة محتوى الجزء قبل المحاولة") + "</a>" : "") +
       "</div></div>";
     app.querySelectorAll("[data-del]").forEach(function (b) { b.onclick = function () { var i = +b.dataset.del; confirmDelete(all[i], i + 1, viewStart); }; });
     var dBtn = document.getElementById("discard"); if (dBtn) dBtn.onclick = confirmDiscard;

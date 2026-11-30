@@ -6,7 +6,7 @@
 (function () {
   "use strict";
   var CFG = window.FIREBASE_CFG;
-  var NS = "mukhtasar-quizzes", FLAG = NS + ":syncOn", ST = NS + ":sync", AK = NS + ":attempts:";
+  var NS = "mukhtasar-quizzes", FLAG = NS + ":syncOn", ST = NS + ":sync", AK = NS + ":attempts:", RV = NS + ":reviewed";
   var MAX = 5;
   var LEGACY = "mod" + "daker-mukhtasar";   // بادئة مفاتيح قديمة (قبل إعادة التسمية): تُنقل مرة واحدة
   (function migrate() {
@@ -182,6 +182,8 @@
       });
       return chain;
     }).then(function () {
+      return syncReviewed().then(function (c) { if (c) changed = true; });
+    }).then(function () {
       emit("synced");
       if (changed) window.dispatchEvent(new Event("msync-changed"));
     }).catch(function (e) {
@@ -196,6 +198,28 @@
     return n;
   }
 
+  /* ---- «تمت مراجعة الجزء»: خريطة {juz-NN: [1|0, وقت التغيير]}؛ الأحدث يغلب عند الدمج بين الأجهزة ---- */
+  function rvMap() { var m = get(RV, {}); return m && typeof m === "object" ? m : {}; }
+  function rvMerge(a, b) {
+    var out = {}, k;
+    for (k in a) out[k] = a[k];
+    for (k in b) if (!out[k] || b[k][1] > out[k][1]) out[k] = b[k];
+    return out;
+  }
+  function rvSame(a, b) { var ka = Object.keys(a), kb = Object.keys(b); return ka.length === kb.length && ka.every(function (k) { return b[k] && b[k][0] === a[k][0] && b[k][1] === a[k][1]; }); }
+  /* تُزامن وثيقة واحدة users/{uid}/meta/reviewed؛ إخفاقها لا يوقف مزامنة المحاولات */
+  function syncReviewed() {
+    if (!S.user || !S.fb) return Promise.resolve(false);
+    var fs = S.fb.fs, ref = fs.doc(S.fb.db, "users", S.user.uid, "meta", "reviewed"), changed = false;
+    return fs.runTransaction(S.fb.db, function (tx) {
+      return tx.get(ref).then(function (snap) {
+        var remote = (snap.exists() && snap.data().j) || {}, local = rvMap(), m = rvMerge(remote, local);
+        if (!rvSame(m, local)) { set(RV, m); changed = true; }
+        if (!rvSame(m, remote)) tx.set(ref, { j: m, at: fs.serverTimestamp() });
+      });
+    }).then(function () { return changed; }, function () { return false; });
+  }
+
   /* ---- واجهة عامة ---- */
   var API = {
     MAX: MAX,
@@ -207,6 +231,11 @@
     onSubmit: function () { if (S.user) syncNow(); },
     removeAttempt: removeAttempt,
     enforceCap: enforceCap,
+    reviewed: function (juz) { var e = rvMap()[juz]; return e && e[0] ? e[1] : 0; },   // وقت التحديد، أو 0
+    setReviewed: function (juz, on) {
+      var m = rvMap(); m[juz] = [on ? 1 : 0, Date.now()]; set(RV, m);
+      if (S.user) syncNow();
+    },
     /* يحمّل Firebase مسبقًا (عند فتح نافذة الموافقة) ليُفتح مربع Google مباشرةً من ضغطة المستخدم؛ وإلا تمنعه Safari على الجوال */
     prepare: function () { return enabled() ? boot().then(function () { return true; }, function () { return false; }) : Promise.resolve(false); },
     signIn: function () {
@@ -234,7 +263,8 @@
       var fs = S.fb.fs, u = S.user;
       emit("syncing");
       return fs.getDocs(fs.collection(S.fb.db, "users", u.uid, "attempts")).then(function (snap) {
-        var jobs = []; snap.forEach(function (d) { jobs.push(fs.deleteDoc(d.ref)); });
+        var jobs = [fs.deleteDoc(fs.doc(S.fb.db, "users", u.uid, "meta", "reviewed")).catch(function () {})];
+        snap.forEach(function (d) { jobs.push(fs.deleteDoc(d.ref)); });
         return Promise.all(jobs);
       }).then(function () {
         return S.fb.auth.deleteUser(u).catch(function (e) {

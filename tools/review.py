@@ -6,6 +6,11 @@ import json, os, html
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CSS = open(os.path.join(ROOT, "assets/quiz.css"), encoding="utf-8").read()
 ZOOM = open(os.path.join(ROOT, "assets/zoom.js"), encoding="utf-8").read()
+SYNC = open(os.path.join(ROOT, "assets/sync.js"), encoding="utf-8").read().replace("</", "<\\/")
+try:
+    FBCFG = json.dumps(json.load(open(os.path.join(ROOT, "assets/firebase-config.json"), encoding="utf-8")))
+except FileNotFoundError:
+    FBCFG = "null"
 
 KINDS = {
     "lex": ("المعنى في السياق", "قد يُتوهَّم المعنى اللغوي المتبادر، والمختصر يفسرها بمعنى آخر في هذا الموضع."),
@@ -46,6 +51,8 @@ body.no-ta .rv-ta{display:none}
 .fw summary{cursor:pointer;font-weight:700;color:var(--brand)}
 .fw ul{margin:6px 0 0;padding-inline-start:22px}
 .fw li{margin-bottom:3px}
+.btn-done{background:#fff;border:1px solid #2f6b3a;color:#2f6b3a}
+.btn-done.on{background:#e3f1e5}
 .cta{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin-top:22px}
 @media (max-width:640px){.toc{columns:1}.rv-w{font-size:18px}}
 """
@@ -64,7 +71,24 @@ PAGE = """<!doctype html>
 <div class="crumbs"><a href="index.html">الصفحة الرئيسية</a> / <a href="{quiz}">{qtitle}</a> / مراجعة المحتوى</div>
 {body}
 </div>
+<script>window.FIREBASE_CFG = {fbcfg};</script>
+<script>{sync}</script>
 <script>
+(function () {{
+  var J = "{jid}", M = window.MSync, AR_M = ["يناير","فبراير","مارس","أبريل","مايو","يونيو","يوليو","أغسطس","سبتمبر","أكتوبر","نوفمبر","ديسمبر"];
+  function paint() {{
+    var t = M ? M.reviewed(J) : 0, d = t ? new Date(t) : null;
+    document.querySelectorAll('.btn-done').forEach(function (b) {{
+      b.classList.toggle('on', !!t);
+      b.textContent = t ? "✔️ راجعتَ هذا الجزء (" + d.getDate() + " " + AR_M[d.getMonth()] + ") — إلغاء التحديد" : "✅ تحديد الجزء كمُراجَع";
+    }});
+  }}
+  document.querySelectorAll('.btn-done').forEach(function (b) {{
+    b.onclick = function () {{ if (M) {{ M.setReviewed(J, !M.reviewed(J)); paint(); }} }};
+  }});
+  window.addEventListener('msync-changed', paint); window.addEventListener('storage', paint);
+  paint();
+}})();
 document.querySelectorAll('.chip').forEach(function (c) {{
   c.onclick = function () {{
     document.querySelectorAll('.chip').forEach(function (x) {{ x.classList.toggle('on', x === c); }});
@@ -109,7 +133,7 @@ def build_review(j, quiz_title):
             + (f"<div class='rv-opt'><label><input type='checkbox' id='show-ta' checked> إظهار تنبيهات «{e(TA[0])}» ({nta})</label> — {e(TA[1])}</div>" if nta else "")
             + "<ol class='toc'>" + "".join(f"<li><a href='#s{i}'>{e(s['title'])}</a> <small style='color:var(--muted)'>({e(s['range'])})</small></li>" for i, s in enumerate(secs))
             + "<li><a href='#rep'>كلمات تتكرر بمعانٍ مختلفة</a></li><li><a href='#fw'>ملخص فوائد الجزء</a></li></ol>"
-            "<div class='cta'><a class='btn btn-primary' href='" + quiz + "'>الانتقال إلى الاختبار</a></div></div>")
+            "<div class='cta'><a class='btn btn-primary' href='" + quiz + "'>الانتقال إلى الاختبار</a> <button class='btn btn-done'>✅ تحديد الجزء كمُراجَع</button></div></div>")
 
     body = [head]
     for i, s in enumerate(secs):
@@ -134,11 +158,12 @@ def build_review(j, quiz_title):
                 "<div class='rng'>فوائد المختصر لصفحات الجزء، مختصرة ومرتبة بحسب صفحة المصحف.</div>"
                 + "".join(f"<details open><summary>الصفحة {e(f['p'])}</summary><ul>" + "".join(f"<li>{e(x)}</li>" for x in f["items"]) + "</ul></details>" for f in d["fawaed"])
                 + "</div>")
-    body.append("<div class='cta'><a class='btn btn-primary' href='" + quiz + "'>الانتقال إلى الاختبار</a> <a class='btn btn-secondary' href='#'>العودة إلى الأعلى</a></div>")
+    body.append("<div class='cta'><button class='btn btn-done'>✅ تحديد الجزء كمُراجَع</button> <a class='btn btn-primary' href='" + quiz + "'>الانتقال إلى الاختبار</a> <a class='btn btn-secondary' href='#'>العودة إلى الأعلى</a></div>")
     body.append("<p class='center' style='color:var(--muted);font-size:13px;margin-top:18px'>المصدر: المختصر في تفسير القرآن الكريم.</p>")
 
     out = PAGE.format(title=e(f"مراجعة محتوى الجزء {j} — {quiz_title}"), css=CSS, extra=EXTRA_CSS, zoom=ZOOM,
-                      j=j, quiz=quiz, qtitle=e(quiz_title), body="".join(body))
+                      j=j, quiz=quiz, qtitle=e(quiz_title), body="".join(body),
+                      fbcfg=FBCFG, sync=SYNC, jid=f"juz-{j:02d}")
     name = f"review-juz-{j:02d}.html"
     open(os.path.join(ROOT, "docs", name), "w", encoding="utf-8").write(out)
     return name

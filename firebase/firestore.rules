@@ -12,5 +12,14 @@ service cloud.firestore {
         && request.resource.data.get('slots', []).size() <= 60
         && request.resource.data.at == request.time;
     }
+    // One small document with the juz the user marked as reviewed: {j: {"juz-NN": [1|0, ms]}, at}
+    match /users/{uid}/meta/reviewed {
+      allow read, delete: if request.auth != null && request.auth.uid == uid;
+      allow create, update: if request.auth != null && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['j','at'])
+        && request.resource.data.j is map
+        && request.resource.data.j.size() <= 30
+        && request.resource.data.at == request.time;
+    }
   }
 }
