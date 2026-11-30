@@ -13,6 +13,8 @@ KINDS = {
     "re": ("إعادة الصياغة", "عبارة المختصر في بيان الآية، وقد تشتبه بعبارات صحيحة في ذاتها لكنها ليست المراد هنا."),
 }
 
+TA = ("قد يوافق قولًا آخر", "تنبيه مخالف لعبارة المختصر في هذا الموضع، لكنه عُلِّم لاحتمال أن يوافق قولًا آخر في التفسير؛ فاحفظ قول المختصر.")
+
 EXTRA_CSS = """
 .rv-legend{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 4px}
 .chip{border:1px solid var(--line);background:#fff;border-radius:999px;padding:4px 14px;font-size:14px;cursor:pointer;font-family:inherit}
@@ -31,6 +33,11 @@ EXTRA_CSS = """
 .rv-w{font-family:"Amiri",serif;font-size:20px;color:var(--brand)}
 .rv-m{margin-top:4px}
 .rv-t{margin-top:6px;background:var(--bad-bg);color:var(--bad);border-radius:6px;padding:6px 12px;font-size:15px}
+.rv-ta{margin-top:6px;background:#fff4e0;color:#7a4a00;border:1px dashed #e0b366;border-radius:6px;padding:6px 12px;font-size:15px}
+.rv-ta small{display:inline-block;background:#f5dca8;border-radius:999px;padding:0 8px;margin-inline-end:6px;font-size:12px}
+.chip-ta.on{background:#b07400;border-color:#b07400}
+.rv-opt{font-size:14px;color:var(--muted);margin-top:6px}
+body.no-ta .rv-ta{display:none}
 .rep{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px;margin-top:10px}
 .rep>div{background:var(--brand-soft);border-radius:8px;padding:10px 14px}
 .rep b{font-family:"Amiri",serif;font-size:19px;color:var(--brand)}
@@ -62,12 +69,18 @@ document.querySelectorAll('.chip').forEach(function (c) {{
   c.onclick = function () {{
     document.querySelectorAll('.chip').forEach(function (x) {{ x.classList.toggle('on', x === c); }});
     var k = c.dataset.k;
-    document.querySelectorAll('.rv-item').forEach(function (it) {{ it.style.display = (!k || it.dataset.k === k) ? '' : 'none'; }});
+    document.querySelectorAll('.rv-item').forEach(function (it) {{ it.style.display = (!k || it.dataset.k === k || (k === 'ta' && it.dataset.ta)) ? '' : 'none'; }});
     document.querySelectorAll('.rv-sec').forEach(function (s) {{
       s.style.display = [].some.call(s.querySelectorAll('.rv-item'), function (it) {{ return it.style.display !== 'none'; }}) ? '' : 'none';
     }});
   }};
 }});
+var tg = document.getElementById('show-ta');
+if (tg) tg.onchange = function () {{
+  document.body.classList.toggle('no-ta', !tg.checked);
+  var c = document.querySelector('.chip-ta');
+  if (c) {{ c.style.display = tg.checked ? '' : 'none'; if (!tg.checked && c.classList.contains('on')) document.querySelector('.chip').click(); }}
+}};
 </script>
 </body></html>"""
 
@@ -83,6 +96,7 @@ def build_review(j, quiz_title):
     secs = d["sections"]
     n = sum(len(s["items"]) for s in secs)
     nf = sum(len(f["items"]) for f in d["fawaed"])
+    nta = sum(1 for s in secs for it in s["items"] if it.get("ta"))
 
     head = (f"<div class='card'><h1 class='qtitle'>مراجعة محتوى الجزء {j} قبل المحاولة</h1>"
             f"<div class='notice'>{e(d['intro'])}</div>"
@@ -90,8 +104,10 @@ def build_review(j, quiz_title):
             "اقرأ المعنى كما في المختصر، وانتبه للسطر الأحمر: هو المعنى الذي قد يسبق إلى الذهن وليس مراد المختصر في هذا الموضع.</p>"
             "<div class='rv-legend'><button class='chip on' data-k=''>الكل</button>"
             + "".join(f"<button class='chip' data-k='{k}' title='{e(v[1])}'>{e(v[0])}</button>" for k, v in KINDS.items())
+            + (f"<button class='chip chip-ta' data-k='ta' title='{e(TA[1])}'>{e(TA[0])} ({nta})</button>" if nta else "")
             + "</div>"
-            "<ol class='toc'>" + "".join(f"<li><a href='#s{i}'>{e(s['title'])}</a> <small style='color:var(--muted)'>({e(s['range'])})</small></li>" for i, s in enumerate(secs))
+            + (f"<div class='rv-opt'><label><input type='checkbox' id='show-ta' checked> إظهار تنبيهات «{e(TA[0])}» ({nta})</label> — {e(TA[1])}</div>" if nta else "")
+            + "<ol class='toc'>" + "".join(f"<li><a href='#s{i}'>{e(s['title'])}</a> <small style='color:var(--muted)'>({e(s['range'])})</small></li>" for i, s in enumerate(secs))
             + "<li><a href='#rep'>كلمات تتكرر بمعانٍ مختلفة</a></li><li><a href='#fw'>ملخص فوائد الجزء</a></li></ol>"
             "<div class='cta'><a class='btn btn-primary' href='" + quiz + "'>الانتقال إلى الاختبار</a></div></div>")
 
@@ -101,10 +117,12 @@ def build_review(j, quiz_title):
         for it in s["items"]:
             k = it.get("k", "re")
             items.append(
-                f"<div class='rv-item' data-k='{k}'><div class='rv-h'><span class='rv-w'>﴿{e(it['w'])}﴾</span>"
+                f"<div class='rv-item' data-k='{k}'" + (" data-ta='1'" if it.get("ta") else "") + ">"
+                f"<div class='rv-h'><span class='rv-w'>﴿{e(it['w'])}﴾</span>"
                 f"<span class='ref'>[{e(it['r'])}]</span><span class='kd kd-{k}'>{e(KINDS[k][0])}</span></div>"
                 f"<div class='rv-m'>{e(it['m'])}</div>"
-                + (f"<div class='rv-t'>⚠️ لا تخلط: {e(it['t'])}</div>" if it.get("t") else "") + "</div>")
+                + (f"<div class='rv-t'>⚠️ لا تخلط: {e(it['t'])}</div>" if it.get("t") else "")
+                + (f"<div class='rv-ta'><small>{e(TA[0])}</small>⚠️ لا تخلط: {e(it['ta'])}</div>" if it.get("ta") else "") + "</div>")
         body.append(f"<div class='card rv-sec' id='s{i}'><h2>{e(s['title'])}</h2><div class='rng'>{e(s['range'])}</div>{''.join(items)}</div>")
 
     body.append("<div class='card rv-sec' id='rep'><h2>كلمات تتكرر بمعانٍ مختلفة</h2>"

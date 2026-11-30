@@ -48,8 +48,9 @@ def check(j):
                 errs.append(f"{tag}: needs w and m")
             if it.get("k") not in KINDS:
                 errs.append(f"{tag}: k must be lex/ref/re")
-            if "t" in it and not it["t"]:
-                errs.append(f"{tag}: empty t (omit the key instead)")
+            for tk in ("t", "ta"):
+                if tk in it and not it[tk]:
+                    errs.append(f"{tag}: empty {tk} (omit the key instead)")
             m = re.match(r"^(.+?):\s*(\d+)(?:\s*[-–]\s*(\d+))?$", r)
             if not m or m.group(1).strip() not in NAME2NUM:
                 errs.append(f"{tag}: bad ref (use 'السورة: N' or 'السورة: N–M')")
