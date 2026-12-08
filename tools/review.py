@@ -47,6 +47,12 @@ body.no-ta .rv-ta{display:none}
 .rep>div{background:var(--brand-soft);border-radius:8px;padding:10px 14px}
 .rep b{font-family:"Amiri",serif;font-size:19px;color:var(--brand)}
 .rep ul{margin:4px 0 0;padding-inline-start:18px;font-size:15px}
+.fold>summary{cursor:pointer;list-style:none;display:flex;align-items:center;gap:8px}
+.fold>summary::-webkit-details-marker{display:none}
+.fold>summary::before{content:"◀";font-size:13px;color:var(--brand);transition:transform .15s}
+.fold[open]>summary::before{transform:rotate(-90deg)}
+.fold>summary h2{margin:0}
+.fold>.rng{margin-top:6px}
 .fw details{border-top:1px solid var(--line);padding:8px 0}
 .fw summary{cursor:pointer;font-weight:700;color:var(--brand)}
 .fw ul{margin:6px 0 0;padding-inline-start:22px}
@@ -99,6 +105,8 @@ document.querySelectorAll('.chip').forEach(function (c) {{
     }});
   }};
 }});
+function openFold() {{ var t = location.hash && document.querySelector(location.hash); if (t && t.tagName === 'DETAILS') t.open = true; }}
+window.addEventListener('hashchange', openFold); openFold();
 var tg = document.getElementById('show-ta');
 if (tg) tg.onchange = function () {{
   document.body.classList.toggle('no-ta', !tg.checked);
@@ -149,15 +157,15 @@ def build_review(j, quiz_title):
                 + (f"<div class='rv-ta'><small>{e(TA[0])}</small>⚠️ لا تخلط: {e(it['ta'])}</div>" if it.get("ta") else "") + "</div>")
         body.append(f"<div class='card rv-sec' id='s{i}'><h2>{e(s['title'])}</h2><div class='rng'>{e(s['range'])}</div>{''.join(items)}</div>")
 
-    body.append("<div class='card rv-sec' id='rep'><h2>كلمات تتكرر بمعانٍ مختلفة</h2>"
+    body.append("<details class='card rv-sec fold' id='rep'><summary><h2>كلمات تتكرر بمعانٍ مختلفة</h2></summary>"
                 "<div class='rng'>الكلمة نفسها قد يفسرها المختصر بمعنى مختلف بحسب موضعها؛ فلا تنقل معنى موضع إلى آخر.</div><div class='rep'>"
                 + "".join(f"<div><b>{e(r['w'])}</b><ul>" + "".join(f"<li>{e(x)}</li>" for x in r["notes"]) + "</ul></div>" for r in d["repeats"])
-                + "</div></div>")
+                + "</div></details>")
 
-    body.append("<div class='card rv-sec fw' id='fw'><h2>ملخص فوائد الجزء</h2>"
+    body.append("<details class='card rv-sec fw fold' id='fw'><summary><h2>ملخص فوائد الجزء</h2></summary>"
                 "<div class='rng'>فوائد المختصر لصفحات الجزء، مختصرة ومرتبة بحسب صفحة المصحف.</div>"
                 + "".join(f"<details open><summary>الصفحة {e(f['p'])}</summary><ul>" + "".join(f"<li>{e(x)}</li>" for x in f["items"]) + "</ul></details>" for f in d["fawaed"])
-                + "</div>")
+                + "</details>")
     body.append("<div class='cta'><button class='btn btn-done'>✅ تحديد الجزء كمُراجَع</button> <a class='btn btn-primary' href='" + quiz + "'>الانتقال إلى الاختبار</a> <a class='btn btn-secondary' href='#'>العودة إلى الأعلى</a></div>")
     body.append("<p class='center' style='color:var(--muted);font-size:13px;margin-top:18px'>المصدر: المختصر في تفسير القرآن الكريم.</p>")
 
