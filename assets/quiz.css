@@ -5,6 +5,7 @@
   --q-info:#f1eff4; --q-content:#e7f3f5; --q-content-line:#b8dce2;
 }
 *{box-sizing:border-box}
+html{-webkit-text-size-adjust:none;-moz-text-size-adjust:none;text-size-adjust:none}
 html,body{margin:0}
 body{background:var(--bg);color:var(--text);font-family:"Tajawal","Segoe UI",Tahoma,Arial,sans-serif;font-size:16px;line-height:1.7;direction:rtl}
 a{color:var(--brand)}
